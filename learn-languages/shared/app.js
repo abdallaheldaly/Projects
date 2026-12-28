@@ -65,7 +65,7 @@ function clearScreen() { app.textContent = ''; }
 
 // ========== 5. الصوت والاحتفال ==========
 // بندوّر على صوت نسائي للغة دي من الأصوات اللي في جهاز المستخدم
-const FEMALE_NAMES = /female|samantha|zira|aria|jenny|karen|google|anna|katja|hedda|helena|monica|mónica|paulina|elvira|amelie|amélie|audrey|hortense|denise|alva|sofie|hillevi/i;
+const FEMALE_NAMES = /female|samantha|zira|aria|jenny|karen|google|anna|katja|hedda|helena|monica|mónica|paulina|elvira|amelie|amélie|audrey|hortense|denise|alva|sofie|hillevi|yelda|filiz|emel|kyoko|nanami|haruka|ayumi/i;
 function femaleVoice() {
   const voices = speechSynthesis.getVoices()
     .filter(voice => voice.lang.toLowerCase().startsWith(LANG.speech.slice(0, 2)));
@@ -263,8 +263,8 @@ function showHome() {
     button('✅ اختار المعنى', () => startGame('pick', levelItems)),
     button('🎧 اسمع واختار', () => startGame('hear', levelItems)),
     kind === 'w'
-      ? button('⌨️ اسمع واكتب', () => startGame('type', levelItems))
-      : button('🧩 رتّب الجملة', () => startGame('order', levelItems)),
+      ? (LANG.noSpaces ? '' : button('⌨️ اسمع واكتب', () => startGame('type', levelItems)))
+      : LANG.noSpaces ? '' : button('🧩 رتّب الجملة', () => startGame('order', levelItems)),
     button(`⚡ تحدي الـ${BLITZ_SECONDS} ثانية`, startBlitz, 'primary'),
   );
 
@@ -273,7 +273,7 @@ function showHome() {
     menu.append(button(`🔁 راجع أغلاطك (${mistakes.length})`,
       () => startGame('pick', mistakes.slice(0, 20), true)));
   }
-  if (WORDS.length) menu.append(button('📚 كل كلمات الجمل', showDictionary));
+  if (WORDS.length && !LANG.noSpaces) menu.append(button('📚 كل كلمات الجمل', showDictionary));
   add(menu);
 }
 
@@ -329,9 +329,12 @@ function showQuestion() {
   if (game.index >= game.questions.length) return showResult();
 
   const { mode } = game;
-  const [english, arabic] = game.questions[game.index];
-  const englishView = () =>
-    (kind === 's' ? clickableSentence(english) : el('div', 'big en', english));
+  const [english, arabic, roman] = game.questions[game.index]; // roman: نطق بحروف لاتينية (للياباني)
+  const englishView = () => {
+    const view = kind === 's' && !LANG.noSpaces ? clickableSentence(english) : el('div', 'big en', english);
+    if (roman) view.append(el('div', 'muted en', roman));
+    return view;
+  };
 
   // الشريط اللي فوق: رجوع + العداد + التايمر
   const counter = el('div', 'muted', `${game.index + 1} / ${game.questions.length}  🔥 ${game.combo}`);
