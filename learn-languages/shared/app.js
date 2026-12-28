@@ -13,7 +13,7 @@
 const SENTENCES_PER_LEVEL = 12;
 const WORDS_PER_LEVEL = 20;
 const BLITZ_SECONDS = 60;
-const STORAGE_KEY = 'sullam4'; // ما تغيرش الاسم ده، وإلا تقدم اللاعبين هيضيع
+const STORAGE_KEY = LANG.storageKey; // ما تغيرش الاسم ده، وإلا تقدم اللاعبين هيضيع
 
 const app = document.getElementById('app');
 
@@ -64,12 +64,23 @@ function row(...elements) {
 function clearScreen() { app.textContent = ''; }
 
 // ========== 5. الصوت والاحتفال ==========
+// بندوّر على صوت نسائي للغة دي من الأصوات اللي في جهاز المستخدم
+const FEMALE_NAMES = /female|samantha|zira|aria|jenny|karen|google|anna|katja|hedda|helena|monica|mónica|paulina|elvira|amelie|amélie|audrey|hortense|denise|alva|sofie|hillevi/i;
+function femaleVoice() {
+  const voices = speechSynthesis.getVoices()
+    .filter(voice => voice.lang.toLowerCase().startsWith(LANG.speech.slice(0, 2)));
+  return voices.find(voice => FEMALE_NAMES.test(voice.name) && !/male(?<!female)/i.test(voice.name))
+    || voices[0] || null;
+}
+
 // نطق النص بصوت الجهاز
 function say(text, speed = 0.9) {
   try {
     speechSynthesis.cancel();
     const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = 'en-US';
+    speech.lang = LANG.speech;
+    speech.voice = femaleVoice();
+    speech.pitch = 1.15; // صوت أعلى شوية عشان يبقى حيوي
     speech.rate = speed;
     speechSynthesis.speak(speech);
   } catch (error) {}
@@ -118,8 +129,8 @@ function rank() {
 // ========== 6. معاني الكلمات ==========
 let dictionary;
 function meaning(word) {
-  dictionary = dictionary || new Map(WORDS);
-  const clean = word.toLowerCase().replace(/[^a-z']/g, '').replace(/'.*/, '');
+  dictionary = dictionary || new Map(WORDS.map(([w, m]) => [w.toLowerCase(), m]));
+  const clean = word.toLowerCase().replace(/[^\p{L}']/gu, '');
   // نجرب الكلمة زي ما هي، وبعدين من غير الإضافات (s / ed / ing)
   const guesses = [
     clean,
@@ -127,6 +138,7 @@ function meaning(word) {
     clean.replace(/ed$/, ''), clean.replace(/d$/, ''),
     clean.replace(/ing$/, ''), clean.replace(/ing$/, 'e'),
   ];
+  if (clean.includes("'")) guesses.push(clean.replace(/'.*/, ''), clean.replace(/.*'/, ''));
   const found = guesses.find(guess => dictionary.has(guess));
   return found !== undefined ? dictionary.get(found) : 'مفيش معنى متسجل';
 }
@@ -137,7 +149,7 @@ function clickableSentence(text) {
   const hint = el('div', 'muted');
   text.split(' ').forEach(word => {
     const span = el('span', 'word', word, () => {
-      hint.textContent = `${word.replace(/[.,?!]/g, '')}: ${meaning(word)}`;
+      if (WORDS.length) hint.textContent = `${word.replace(/[.,?!]/g, '')}: ${meaning(word)}`;
       say(word);
     });
     span.tabIndex = 0;
@@ -153,7 +165,7 @@ function clickableSentence(text) {
 function showDictionary() {
   clearScreen();
   const allText = SENTENCES.map(pair => pair[0].toLowerCase()).join(' ');
-  const words = [...new Set(allText.match(/[a-z]+(?:'[a-z]+)?/g))].sort();
+  const words = [...new Set(allText.match(/\p{L}+(?:'\p{L}+)?/gu))].sort();
   const search = el('input');
   search.placeholder = 'دوّر على كلمة';
   const list = el('div', 'column');
@@ -229,7 +241,7 @@ function showHome() {
   const current = level[kind] = Math.min(level[kind], total - 1);
   const finished = Object.keys(player.done).filter(key => key[0] === kind).length;
 
-  add(el('h1', '', 'تعلم الإنجليزية مجانًا'));
+  add(el('h1', '', LANG.title));
   add(el('div', 'muted', `${rank()} — نقاطك: ${player.xp} ⭐ — أحسن تحدي: ${player.best} — خلصت ${finished} من ${total} مستوى`));
   const bar = el('progress');
   bar.max = total;
@@ -238,7 +250,7 @@ function showHome() {
 
   const tab = (type, text) =>
     button(text, () => { kind = type; showHome(); }, kind === type ? 'active' : '');
-  add(row(tab('s', `جمل كل يوم (${SENTENCES.length})`), tab('w', 'الكلمات')));
+  if (WORDS.length) add(row(tab('s', `جمل كل يوم (${SENTENCES.length})`), tab('w', 'الكلمات')));
 
   if (kind === 's') addSentencePicker(current);
   else addWordPicker(current);
@@ -261,7 +273,7 @@ function showHome() {
     menu.append(button(`🔁 راجع أغلاطك (${mistakes.length})`,
       () => startGame('pick', mistakes.slice(0, 20), true)));
   }
-  menu.append(button('📚 كل كلمات الجمل', showDictionary));
+  if (WORDS.length) menu.append(button('📚 كل كلمات الجمل', showDictionary));
   add(menu);
 }
 
@@ -353,7 +365,7 @@ function showQuestion() {
   if (mode === 'hear') card.append(el('div', 'big', '🎧'), el('div', 'muted', 'اسمع واختار المعنى'));
   if (mode === 'type' || mode === 'order') {
     const help = mode === 'type'
-      ? `اكتب الكلمة بالإنجليزي، أول حرف ${english[0]} وعدد الحروف ${english.length}`
+      ? `اكتب الكلمة بـ${LANG.name}، أول حرف ${english[0]} وعدد الحروف ${english.length}`
       : 'دوس على الكلمات بالترتيب';
     card.append(el('div', 'big', arabic), el('div', 'muted', help));
   }
@@ -423,7 +435,7 @@ function showTyping(english, finish) {
   input.autocomplete = 'off';
   input.autocapitalize = 'off';
   input.spellcheck = false;
-  input.setAttribute('aria-label', 'الكلمة بالإنجليزي');
+  input.setAttribute('aria-label', `الكلمة بـ${LANG.name}`);
   const check = () => {
     const typed = input.value.trim().toLowerCase();
     if (typed) finish(typed === english.toLowerCase());
@@ -486,3 +498,23 @@ function showResult() {
 
 // ========== 10. البداية ==========
 showHome();
+
+// ========== 11. عداد الزوار ==========
+// الرقم متخزن في خدمة خارجية (Abacus)، فتحديث الموقع بـ git ما بيأثرش عليه.
+// كل متصفح بيتعد مرة واحدة بس، وبعد كده بنقرا الرقم من غير ما نزوده.
+async function showVisitors() {
+  const box = document.getElementById('visitors');
+  if (!box || !location.hostname.endsWith('github.io')) return; // ما نعدش التجارب المحلية
+  const flag = 'counted-' + LANG.code;
+  let counted = false;
+  try { counted = localStorage.getItem(flag); } catch (error) {}
+  try {
+    const action = counted ? 'get' : 'hit';
+    const response = await fetch(`https://abacus.jasoncameron.dev/${action}/abdallaheldaly-languages/${LANG.code}`);
+    const data = await response.json();
+    if (typeof data.value !== 'number') return;
+    box.textContent = `👥 عدد الزوار: ${data.value}`;
+    try { localStorage.setItem(flag, '1'); } catch (error) {}
+  } catch (error) { /* لو الخدمة واقعة، اللعبة بتشتغل عادي */ }
+}
+showVisitors();
