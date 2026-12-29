@@ -149,7 +149,7 @@ function clickableSentence(text) {
   const hint = el('div', 'muted');
   text.split(' ').forEach(word => {
     const span = el('span', 'word', word, () => {
-      if (WORDS.length) hint.textContent = `${word.replace(/[.,?!]/g, '')}: ${meaning(word)}`;
+      if (WORDS.length && (!LANG.fewWords || meaning(word) !== 'مفيش معنى متسجل')) hint.textContent = `${word.replace(/[.,?!]/g, '')}: ${meaning(word)}`;
       say(word);
     });
     span.tabIndex = 0;
@@ -273,7 +273,7 @@ function showHome() {
     menu.append(button(`🔁 راجع أغلاطك (${mistakes.length})`,
       () => startGame('pick', mistakes.slice(0, 20), true)));
   }
-  if (WORDS.length && !LANG.noSpaces) menu.append(button('📚 كل كلمات الجمل', showDictionary));
+  if (WORDS.length && !LANG.fewWords) menu.append(button('📚 كل كلمات الجمل', showDictionary));
   add(menu);
 }
 
